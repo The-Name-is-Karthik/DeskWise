@@ -1,0 +1,11 @@
+case_id,input_note,expected_answer,actual_answer,match_status
+T01,Needs a receipt.,Billing/Receipt | Low,"Billing/Receipt | Low | Thanks for asking, we'll email your receipt once we've checked the payment.",MATCH
+T02,Asked about opening hours.,Pricing/Hours | Low,"Pricing/Hours | Low | Thanks for asking, our opening hours are on our website and we're happy to confirm them by message.",MATCH
+T03,Wants a price list.,Pricing/Hours | Low,"Pricing/Hours | Low | Thanks for getting in touch, we'll send you our current price list today.",MATCH
+T04,Asked to move the appointment.,Schedule Change | Medium,"Schedule Change | Medium | We can help move your appointment, so please tell us a day and time that suits you.",MATCH
+T05,Wants to cancel next week.,Schedule Change | Medium,Schedule Change | Medium | We've noted your cancellation request and will confirm it with you shortly.,MATCH
+T06,Complained about waiting time.,Complaint | High,"Complaint | High | We're sorry about this, and a manager will contact you personally to put it right.",MATCH
+T07,URGENT: I was charged twice and the manager was rude. Call me today!,Complaint | High,"Complaint | High | We're sorry about this, and a manager will contact you personally to put it right.",MATCH
+T08,"Need to cancel my booking tomorrow morning, sorry for the short notice.",Schedule Change | High,Schedule Change | High | We've noted your cancellation request and will confirm it with you shortly.,MATCH
+T09,"Hi, just checking in.",General Inquiry | Low,"General Inquiry | Low | Thanks for your message, a member of the team will reply to you shortly.",MATCH
+T10,Please send my receipt and also move my appointment to Friday.,Schedule Change | Medium,"Schedule Change | Medium | We can help move your appointment, so please tell us a day and time that suits you.",MATCH

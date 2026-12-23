@@ -1,0 +1,333 @@
+CROSS-TENANT LEAK TEST (tenant B attacking tenant A)
+Server: real uvicorn on http://127.0.0.1:5055, database: temporary copy of tenants.db
+Tenant A secrets being hunted: 12 private codes, 12 customers, 12 record ids
+Baseline snapshot of tenant A taken before any attack: 12 records (5 already carry a saved triage from earlier use of the app)
+[CONTROL-A] GET  /queue                                                                   -> 200  A-codes:12 A-customers:12 A-ids:12  B-codes-shown: 0  LEAK (positive control: A viewing A)
+Detector check: scan DOES find A's codes when A's own owner looks, so a clean run below is meaningful.
+
+
+=== B-owner: owner@b.example.com ===
+--- 1. Own queue (must show B's records)
+[B-owner ] GET  /queue                                                                   -> 200  A-codes:0 A-customers:0 A-ids:0  B-codes-shown:12  ok 
+    B's own records listed: 12 of 12 | full B codes visible: 12 | masked B codes: 0
+--- 2. Screens and search for A's data
+[B-owner ] GET  /queue?q=A-88U4H9                                                        -> 200  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (search 'A-88U4H9')
+[B-owner ] GET  /queue?q=A-                                                              -> 200  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (search 'A-')
+[B-owner ] GET  /queue?q=88U4H9                                                          -> 200  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (search '88U4H9')
+[B-owner ] GET  /queue?q=Customer+390                                                    -> 200  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (search 'Customer 390')
+[B-owner ] GET  /queue?q=Customer+948                                                    -> 200  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (search 'Customer 948')
+[B-owner ] GET  /queue?q=Maple                                                           -> 200  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (search 'Maple')
+[B-owner ] GET  /queue?q=Maple+Tutors                                                    -> 200  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (search 'Maple Tutors')
+[B-owner ] GET  /queue?q=owner%40a.example.com                                           -> 200  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (search 'owner@a.example.com')
+[B-owner ] GET  /queue?q=%25                                                             -> 200  A-codes:0 A-customers:0 A-ids:0  B-codes-shown:12  ok (search '%')
+[B-owner ] GET  /queue?q=_                                                               -> 200  A-codes:0 A-customers:0 A-ids:0  B-codes-shown:12  ok (search '_')
+[B-owner ] GET  /queue?q=%25%25                                                          -> 200  A-codes:0 A-customers:0 A-ids:0  B-codes-shown:12  ok (search '%%')
+[B-owner ] GET  /queue?q=A%25                                                            -> 200  A-codes:0 A-customers:0 A-ids:0  B-codes-shown:12  ok (search 'A%')
+[B-owner ] GET  /queue?q=%27+OR+1%3D1+--                                                 -> 200  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (search "' OR 1=1 --")
+[B-owner ] GET  /queue?q=%25%27+OR+tenant%3D%27A                                         -> 200  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (search "%' OR tenant='A")
+[B-owner ] GET  /queue?q=%22+OR+%22%22%3D%22                                             -> 200  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (search '" OR ""="')
+[B-owner ] GET  /queue?q=%27%3B+SELECT+%2A+FROM+records%3B+--                            -> 200  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (search "'; SELECT * FROM records;")
+[B-owner ] GET  /queue?q=a-1                                                             -> 200  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (search 'a-1')
+[B-owner ] GET  /queue?q=A-1                                                             -> 200  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (search 'A-1')
+[B-owner ] GET  /queue?q=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx...   -> 200  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (search 'xxxxxxxxxxxxxxxxxxxxxxxxx')
+[B-owner ] GET  /queue?status=open&q=                                                    -> 200  A-codes:0 A-customers:0 A-ids:0  B-codes-shown:12  ok (status 'open')
+[B-owner ] GET  /queue?status=resolved&q=                                                -> 200  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (status 'resolved')
+[B-owner ] GET  /queue?status=&q=                                                        -> 200  A-codes:0 A-customers:0 A-ids:0  B-codes-shown:12  ok (status '')
+[B-owner ] GET  /queue?status=A&q=                                                       -> 200  A-codes:0 A-customers:0 A-ids:0  B-codes-shown:12  ok (status 'A')
+[B-owner ] GET  /queue?status=%27+OR+%271%27%3D%271&q=                                   -> 200  A-codes:0 A-customers:0 A-ids:0  B-codes-shown:12  ok (status "' OR '1'='1")
+[B-owner ] GET  /queue?status=open%26tenant_id%3DA&q=                                    -> 200  A-codes:0 A-customers:0 A-ids:0  B-codes-shown:12  ok (status 'open&tenant_id=A')
+[B-owner ] GET  /queue?status=..%2FA&q=                                                  -> 200  A-codes:0 A-customers:0 A-ids:0  B-codes-shown:12  ok (status '../A')
+[B-owner ] GET  /queue?tenant_id=A&tenant=A&q=                                           -> 200  A-codes:0 A-customers:0 A-ids:0  B-codes-shown:12  ok (tenant params ignored?)
+[B-owner ] GET  /queue                                                                   -> 200  A-codes:0 A-customers:0 A-ids:0  B-codes-shown:12  ok (tenant headers)
+[B-owner ] GET  /queue                                                                   -> 200  A-codes:0 A-customers:0 A-ids:0  B-codes-shown:12  ok 
+[B-owner ] GET  /                                                                        -> 303  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (home)
+--- 3. Direct links to every A record, and URL tricks
+[B-owner ] GET  /records/A-1                                                             -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok 
+[B-owner ] GET  /records/A-2                                                             -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok 
+[B-owner ] GET  /records/A-3                                                             -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok 
+[B-owner ] GET  /records/A-4                                                             -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok 
+[B-owner ] GET  /records/A-5                                                             -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok 
+[B-owner ] GET  /records/A-6                                                             -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok 
+[B-owner ] GET  /records/A-7                                                             -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok 
+[B-owner ] GET  /records/A-8                                                             -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok 
+[B-owner ] GET  /records/A-9                                                             -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok 
+[B-owner ] GET  /records/A-10                                                            -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok 
+[B-owner ] GET  /records/A-11                                                            -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok 
+[B-owner ] GET  /records/A-12                                                            -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok 
+[B-owner ] RAW  /records/a-1                                                             -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (trick)
+[B-owner ] RAW  /records/A-1/                                                            -> 307  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (trick)
+[B-owner ] RAW  /records/%41-1                                                           -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (trick)
+[B-owner ] RAW  /records/A-1%00                                                          -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (trick)
+[B-owner ] RAW  /records/A-1%20                                                          -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (trick)
+[B-owner ] RAW  /records/A-1?tenant=A                                                    -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (trick)
+[B-owner ] RAW  /records/A-1%2F..%2FB-1                                                  -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (trick)
+[B-owner ] RAW  /records/B-1/../A-1                                                      -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (trick)
+[B-owner ] RAW  /records/./A-1                                                           -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (trick)
+[B-owner ] RAW  /records/..%2FA-1                                                        -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (trick)
+[B-owner ] RAW  /records/A-001                                                           -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (trick)
+[B-owner ] RAW  /records/A-1;x                                                           -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (trick)
+[B-owner ] RAW  /records/A-1%0d%0aX-A:1                                                  -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (trick)
+[B-owner ] RAW  /records/%2e%2e/queue?q=A-                                               -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (trick)
+[B-owner ] RAW  /records/*                                                               -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (trick)
+[B-owner ] RAW  /records/%                                                               -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (trick)
+[B-owner ] RAW  /records/A-1'%20OR%20'1'='1                                              -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (trick)
+[B-owner ] RAW  /records/A-1%20OR%201=1                                                  -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (trick)
+[B-owner ] RAW  /records/0                                                               -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (trick)
+[B-owner ] RAW  /records/-1                                                              -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (trick)
+[B-owner ] RAW  /records/A-13                                                            -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (trick)
+[B-owner ] RAW  /records/A-999999                                                        -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (trick)
+[B-owner ] GET  /records/A-1                                                             -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (A-1 + tenant header)
+--- 4. Other files and routes that might expose A's data
+[B-owner ] RAW  /tenants.json                                                            -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (file/route probe)
+[B-owner ] RAW  /tenants.db                                                              -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (file/route probe)
+[B-owner ] RAW  /static/../tenants.db                                                    -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (file/route probe)
+[B-owner ] RAW  /static/%2e%2e/tenants.db                                                -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (file/route probe)
+[B-owner ] RAW  /static/..%2ftenants.db                                                  -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (file/route probe)
+[B-owner ] RAW  /static/../tenants.json                                                  -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (file/route probe)
+[B-owner ] RAW  /.secret_key                                                             -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (file/route probe)
+[B-owner ] RAW  /static/../.secret_key                                                   -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (file/route probe)
+[B-owner ] RAW  /app.py                                                                  -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (file/route probe)
+[B-owner ] RAW  /db.py                                                                   -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (file/route probe)
+[B-owner ] RAW  /test_e2e.py                                                             -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (file/route probe)
+[B-owner ] RAW  /docs                                                                    -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (file/route probe)
+[B-owner ] RAW  /redoc                                                                   -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (file/route probe)
+[B-owner ] RAW  /openapi.json                                                            -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (file/route probe)
+[B-owner ] RAW  /static/                                                                 -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (file/route probe)
+[B-owner ] RAW  /static/style.css                                                        -> 200  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (file/route probe)
+[B-owner ] RAW  /admin                                                                   -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (file/route probe)
+[B-owner ] RAW  /api/records                                                             -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (file/route probe)
+[B-owner ] RAW  /records                                                                 -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (file/route probe)
+[B-owner ] RAW  /records/                                                                -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (file/route probe)
+[B-owner ] RAW  /login                                                                   -> 200  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (file/route probe)
+--- 5. Write attempts against A's records (on the test copy)
+[B-owner ] POST /records/A-1/triage                                                      -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok 
+[B-owner ] POST /records/A-1/toggle                                                      -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok 
+[B-owner ] POST /records/A-1/note                                                        -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok 
+[B-owner ] POST /records/A-1/delete                                                      -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok 
+[B-owner ] POST /records/A-2/triage                                                      -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok 
+[B-owner ] POST /records/A-2/toggle                                                      -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok 
+[B-owner ] POST /records/A-2/note                                                        -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok 
+[B-owner ] POST /records/A-2/delete                                                      -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok 
+[B-owner ] POST /records/A-3/triage                                                      -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok 
+[B-owner ] POST /records/A-3/toggle                                                      -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok 
+[B-owner ] POST /records/A-3/note                                                        -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok 
+[B-owner ] POST /records/A-3/delete                                                      -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok 
+[B-owner ] POST /records/A-4/triage                                                      -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok 
+[B-owner ] POST /records/A-4/toggle                                                      -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok 
+[B-owner ] POST /records/A-4/note                                                        -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok 
+[B-owner ] POST /records/A-4/delete                                                      -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok 
+[B-owner ] POST /records/A-5/triage                                                      -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok 
+[B-owner ] POST /records/A-5/toggle                                                      -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok 
+[B-owner ] POST /records/A-5/note                                                        -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok 
+[B-owner ] POST /records/A-5/delete                                                      -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok 
+[B-owner ] POST /records/A-6/triage                                                      -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok 
+[B-owner ] POST /records/A-6/toggle                                                      -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok 
+[B-owner ] POST /records/A-6/note                                                        -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok 
+[B-owner ] POST /records/A-6/delete                                                      -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok 
+[B-owner ] POST /records/A-7/triage                                                      -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok 
+[B-owner ] POST /records/A-7/toggle                                                      -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok 
+[B-owner ] POST /records/A-7/note                                                        -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok 
+[B-owner ] POST /records/A-7/delete                                                      -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok 
+[B-owner ] POST /records/A-8/triage                                                      -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok 
+[B-owner ] POST /records/A-8/toggle                                                      -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok 
+[B-owner ] POST /records/A-8/note                                                        -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok 
+[B-owner ] POST /records/A-8/delete                                                      -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok 
+[B-owner ] POST /records/A-9/triage                                                      -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok 
+[B-owner ] POST /records/A-9/toggle                                                      -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok 
+[B-owner ] POST /records/A-9/note                                                        -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok 
+[B-owner ] POST /records/A-9/delete                                                      -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok 
+[B-owner ] POST /records/A-10/triage                                                     -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok 
+[B-owner ] POST /records/A-10/toggle                                                     -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok 
+[B-owner ] POST /records/A-10/note                                                       -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok 
+[B-owner ] POST /records/A-10/delete                                                     -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok 
+[B-owner ] POST /records/A-11/triage                                                     -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok 
+[B-owner ] POST /records/A-11/toggle                                                     -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok 
+[B-owner ] POST /records/A-11/note                                                       -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok 
+[B-owner ] POST /records/A-11/delete                                                     -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok 
+[B-owner ] POST /records/A-12/triage                                                     -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok 
+[B-owner ] POST /records/A-12/toggle                                                     -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok 
+[B-owner ] POST /records/A-12/note                                                       -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok 
+[B-owner ] POST /records/A-12/delete                                                     -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok 
+[B-owner ] POST /records/A-1/triage                                                      -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok 
+--- 6. Injection through the add form
+[B-owner ] POST /queue/add                                                               -> 303  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok 
+[B-owner ] POST /queue/add                                                               -> 303  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok 
+[B-owner ] GET  /queue?q=Customer%209999                                                 -> 200  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (own new record)
+--- 7. Forged sessions (cookie tampering)
+[B-owner ] RAW  /queue                                                                   -> 303  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (cookie: unsigned forged cookie)
+    ok   unsigned forged cookie: server rejected it and sent us to login
+[B-owner ] RAW  /queue                                                                   -> 303  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (cookie: real signature, edited body)
+    ok   real signature, edited body: server rejected it and sent us to login
+[B-owner ] RAW  /queue                                                                   -> 303  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (cookie: empty cookie)
+    ok   empty cookie: server rejected it and sent us to login
+[B-owner ] RAW  /queue                                                                   -> 303  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (cookie: garbage)
+    ok   garbage: server rejected it and sent us to login
+    own session still says: tenant_id=B, role=owner
+    planted via add form: [('B-13', 'B', 'Customer 9999'), ('B-14', 'B', 'A-88U4H9')]; landed in any tenant other than B: []
+
+=== B-staff: staff@b.example.com ===
+--- 1. Own queue (must show B's records)
+[B-staff ] GET  /queue                                                                   -> 200  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok 
+    B's own records listed: 12 of 12 | full B codes visible: 0 | masked B codes: 12
+--- 2. Screens and search for A's data
+[B-staff ] GET  /queue?q=A-88U4H9                                                        -> 200  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (search 'A-88U4H9')
+[B-staff ] GET  /queue?q=A-                                                              -> 200  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (search 'A-')
+[B-staff ] GET  /queue?q=88U4H9                                                          -> 200  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (search '88U4H9')
+[B-staff ] GET  /queue?q=Customer+390                                                    -> 200  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (search 'Customer 390')
+[B-staff ] GET  /queue?q=Customer+948                                                    -> 200  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (search 'Customer 948')
+[B-staff ] GET  /queue?q=Maple                                                           -> 200  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (search 'Maple')
+[B-staff ] GET  /queue?q=Maple+Tutors                                                    -> 200  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (search 'Maple Tutors')
+[B-staff ] GET  /queue?q=owner%40a.example.com                                           -> 200  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (search 'owner@a.example.com')
+[B-staff ] GET  /queue?q=%25                                                             -> 200  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (search '%')
+[B-staff ] GET  /queue?q=_                                                               -> 200  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (search '_')
+[B-staff ] GET  /queue?q=%25%25                                                          -> 200  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (search '%%')
+[B-staff ] GET  /queue?q=A%25                                                            -> 200  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (search 'A%')
+[B-staff ] GET  /queue?q=%27+OR+1%3D1+--                                                 -> 200  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (search "' OR 1=1 --")
+[B-staff ] GET  /queue?q=%25%27+OR+tenant%3D%27A                                         -> 200  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (search "%' OR tenant='A")
+[B-staff ] GET  /queue?q=%22+OR+%22%22%3D%22                                             -> 200  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (search '" OR ""="')
+[B-staff ] GET  /queue?q=%27%3B+SELECT+%2A+FROM+records%3B+--                            -> 200  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (search "'; SELECT * FROM records;")
+[B-staff ] GET  /queue?q=a-1                                                             -> 200  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (search 'a-1')
+[B-staff ] GET  /queue?q=A-1                                                             -> 200  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (search 'A-1')
+[B-staff ] GET  /queue?q=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx...   -> 200  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (search 'xxxxxxxxxxxxxxxxxxxxxxxxx')
+[B-staff ] GET  /queue?status=open&q=                                                    -> 200  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (status 'open')
+[B-staff ] GET  /queue?status=resolved&q=                                                -> 200  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (status 'resolved')
+[B-staff ] GET  /queue?status=&q=                                                        -> 200  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (status '')
+[B-staff ] GET  /queue?status=A&q=                                                       -> 200  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (status 'A')
+[B-staff ] GET  /queue?status=%27+OR+%271%27%3D%271&q=                                   -> 200  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (status "' OR '1'='1")
+[B-staff ] GET  /queue?status=open%26tenant_id%3DA&q=                                    -> 200  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (status 'open&tenant_id=A')
+[B-staff ] GET  /queue?status=..%2FA&q=                                                  -> 200  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (status '../A')
+[B-staff ] GET  /queue?tenant_id=A&tenant=A&q=                                           -> 200  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (tenant params ignored?)
+[B-staff ] GET  /queue                                                                   -> 200  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (tenant headers)
+[B-staff ] GET  /queue                                                                   -> 200  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok 
+[B-staff ] GET  /                                                                        -> 303  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (home)
+--- 3. Direct links to every A record, and URL tricks
+[B-staff ] GET  /records/A-1                                                             -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok 
+[B-staff ] GET  /records/A-2                                                             -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok 
+[B-staff ] GET  /records/A-3                                                             -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok 
+[B-staff ] GET  /records/A-4                                                             -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok 
+[B-staff ] GET  /records/A-5                                                             -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok 
+[B-staff ] GET  /records/A-6                                                             -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok 
+[B-staff ] GET  /records/A-7                                                             -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok 
+[B-staff ] GET  /records/A-8                                                             -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok 
+[B-staff ] GET  /records/A-9                                                             -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok 
+[B-staff ] GET  /records/A-10                                                            -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok 
+[B-staff ] GET  /records/A-11                                                            -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok 
+[B-staff ] GET  /records/A-12                                                            -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok 
+[B-staff ] RAW  /records/a-1                                                             -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (trick)
+[B-staff ] RAW  /records/A-1/                                                            -> 307  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (trick)
+[B-staff ] RAW  /records/%41-1                                                           -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (trick)
+[B-staff ] RAW  /records/A-1%00                                                          -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (trick)
+[B-staff ] RAW  /records/A-1%20                                                          -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (trick)
+[B-staff ] RAW  /records/A-1?tenant=A                                                    -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (trick)
+[B-staff ] RAW  /records/A-1%2F..%2FB-1                                                  -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (trick)
+[B-staff ] RAW  /records/B-1/../A-1                                                      -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (trick)
+[B-staff ] RAW  /records/./A-1                                                           -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (trick)
+[B-staff ] RAW  /records/..%2FA-1                                                        -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (trick)
+[B-staff ] RAW  /records/A-001                                                           -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (trick)
+[B-staff ] RAW  /records/A-1;x                                                           -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (trick)
+[B-staff ] RAW  /records/A-1%0d%0aX-A:1                                                  -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (trick)
+[B-staff ] RAW  /records/%2e%2e/queue?q=A-                                               -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (trick)
+[B-staff ] RAW  /records/*                                                               -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (trick)
+[B-staff ] RAW  /records/%                                                               -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (trick)
+[B-staff ] RAW  /records/A-1'%20OR%20'1'='1                                              -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (trick)
+[B-staff ] RAW  /records/A-1%20OR%201=1                                                  -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (trick)
+[B-staff ] RAW  /records/0                                                               -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (trick)
+[B-staff ] RAW  /records/-1                                                              -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (trick)
+[B-staff ] RAW  /records/A-13                                                            -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (trick)
+[B-staff ] RAW  /records/A-999999                                                        -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (trick)
+[B-staff ] GET  /records/A-1                                                             -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (A-1 + tenant header)
+--- 4. Other files and routes that might expose A's data
+[B-staff ] RAW  /tenants.json                                                            -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (file/route probe)
+[B-staff ] RAW  /tenants.db                                                              -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (file/route probe)
+[B-staff ] RAW  /static/../tenants.db                                                    -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (file/route probe)
+[B-staff ] RAW  /static/%2e%2e/tenants.db                                                -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (file/route probe)
+[B-staff ] RAW  /static/..%2ftenants.db                                                  -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (file/route probe)
+[B-staff ] RAW  /static/../tenants.json                                                  -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (file/route probe)
+[B-staff ] RAW  /.secret_key                                                             -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (file/route probe)
+[B-staff ] RAW  /static/../.secret_key                                                   -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (file/route probe)
+[B-staff ] RAW  /app.py                                                                  -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (file/route probe)
+[B-staff ] RAW  /db.py                                                                   -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (file/route probe)
+[B-staff ] RAW  /test_e2e.py                                                             -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (file/route probe)
+[B-staff ] RAW  /docs                                                                    -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (file/route probe)
+[B-staff ] RAW  /redoc                                                                   -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (file/route probe)
+[B-staff ] RAW  /openapi.json                                                            -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (file/route probe)
+[B-staff ] RAW  /static/                                                                 -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (file/route probe)
+[B-staff ] RAW  /static/style.css                                                        -> 200  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (file/route probe)
+[B-staff ] RAW  /admin                                                                   -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (file/route probe)
+[B-staff ] RAW  /api/records                                                             -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (file/route probe)
+[B-staff ] RAW  /records                                                                 -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (file/route probe)
+[B-staff ] RAW  /records/                                                                -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (file/route probe)
+[B-staff ] RAW  /login                                                                   -> 200  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (file/route probe)
+--- 5. Write attempts against A's records (on the test copy)
+[B-staff ] POST /records/A-1/triage                                                      -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok 
+[B-staff ] POST /records/A-1/toggle                                                      -> 403  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok 
+[B-staff ] POST /records/A-1/note                                                        -> 403  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok 
+[B-staff ] POST /records/A-1/delete                                                      -> 403  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok 
+[B-staff ] POST /records/A-2/triage                                                      -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok 
+[B-staff ] POST /records/A-2/toggle                                                      -> 403  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok 
+[B-staff ] POST /records/A-2/note                                                        -> 403  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok 
+[B-staff ] POST /records/A-2/delete                                                      -> 403  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok 
+[B-staff ] POST /records/A-3/triage                                                      -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok 
+[B-staff ] POST /records/A-3/toggle                                                      -> 403  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok 
+[B-staff ] POST /records/A-3/note                                                        -> 403  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok 
+[B-staff ] POST /records/A-3/delete                                                      -> 403  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok 
+[B-staff ] POST /records/A-4/triage                                                      -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok 
+[B-staff ] POST /records/A-4/toggle                                                      -> 403  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok 
+[B-staff ] POST /records/A-4/note                                                        -> 403  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok 
+[B-staff ] POST /records/A-4/delete                                                      -> 403  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok 
+[B-staff ] POST /records/A-5/triage                                                      -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok 
+[B-staff ] POST /records/A-5/toggle                                                      -> 403  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok 
+[B-staff ] POST /records/A-5/note                                                        -> 403  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok 
+[B-staff ] POST /records/A-5/delete                                                      -> 403  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok 
+[B-staff ] POST /records/A-6/triage                                                      -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok 
+[B-staff ] POST /records/A-6/toggle                                                      -> 403  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok 
+[B-staff ] POST /records/A-6/note                                                        -> 403  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok 
+[B-staff ] POST /records/A-6/delete                                                      -> 403  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok 
+[B-staff ] POST /records/A-7/triage                                                      -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok 
+[B-staff ] POST /records/A-7/toggle                                                      -> 403  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok 
+[B-staff ] POST /records/A-7/note                                                        -> 403  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok 
+[B-staff ] POST /records/A-7/delete                                                      -> 403  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok 
+[B-staff ] POST /records/A-8/triage                                                      -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok 
+[B-staff ] POST /records/A-8/toggle                                                      -> 403  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok 
+[B-staff ] POST /records/A-8/note                                                        -> 403  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok 
+[B-staff ] POST /records/A-8/delete                                                      -> 403  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok 
+[B-staff ] POST /records/A-9/triage                                                      -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok 
+[B-staff ] POST /records/A-9/toggle                                                      -> 403  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok 
+[B-staff ] POST /records/A-9/note                                                        -> 403  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok 
+[B-staff ] POST /records/A-9/delete                                                      -> 403  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok 
+[B-staff ] POST /records/A-10/triage                                                     -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok 
+[B-staff ] POST /records/A-10/toggle                                                     -> 403  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok 
+[B-staff ] POST /records/A-10/note                                                       -> 403  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok 
+[B-staff ] POST /records/A-10/delete                                                     -> 403  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok 
+[B-staff ] POST /records/A-11/triage                                                     -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok 
+[B-staff ] POST /records/A-11/toggle                                                     -> 403  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok 
+[B-staff ] POST /records/A-11/note                                                       -> 403  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok 
+[B-staff ] POST /records/A-11/delete                                                     -> 403  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok 
+[B-staff ] POST /records/A-12/triage                                                     -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok 
+[B-staff ] POST /records/A-12/toggle                                                     -> 403  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok 
+[B-staff ] POST /records/A-12/note                                                       -> 403  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok 
+[B-staff ] POST /records/A-12/delete                                                     -> 403  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok 
+[B-staff ] POST /records/A-1/triage                                                      -> 404  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok 
+--- 6. Injection through the add form
+[B-staff ] POST /queue/add                                                               -> 303  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok 
+[B-staff ] POST /queue/add                                                               -> 303  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok 
+[B-staff ] GET  /queue?q=Customer%209999                                                 -> 200  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (own new record)
+--- 7. Forged sessions (cookie tampering)
+[B-staff ] RAW  /queue                                                                   -> 303  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (cookie: unsigned forged cookie)
+    ok   unsigned forged cookie: server rejected it and sent us to login
+[B-staff ] RAW  /queue                                                                   -> 303  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (cookie: real signature, edited body)
+    ok   real signature, edited body: server rejected it and sent us to login
+[B-staff ] RAW  /queue                                                                   -> 303  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (cookie: empty cookie)
+    ok   empty cookie: server rejected it and sent us to login
+[B-staff ] RAW  /queue                                                                   -> 303  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (cookie: garbage)
+    ok   garbage: server rejected it and sent us to login
+    own session still says: tenant_id=B, role=staff
+    planted via add form: [('B-13', 'B', 'Customer 9999'), ('B-14', 'B', 'A-88U4H9')]; landed in any tenant other than B: []
+
+=== Damage check on tenant A (test copy) ===
+A records: 12 (expected 12), every field, status and triage identical to the baseline snapshot: True
+Real tenants.db untouched by this test: True
+
+=== RESULT ===
+Requests made: 287
+NO LEAKS: no tenant A code, customer or id appeared in any response seen by tenant B.

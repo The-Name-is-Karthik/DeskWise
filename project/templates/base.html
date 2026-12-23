@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{% block title %}Deskwise{% endblock %}</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+{% if session.get('email') %}
+<header class="top">
+  <a class="logo" href="/queue"><i><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg></i>Deskwise</a>
+  <span class="biz">{{ session.tenant_name }}</span>
+  <div class="who">
+    <span class="email">{{ session.email }}</span>
+    <span class="role {{ session.role }}">{{ session.role }}</span>
+    <a class="out" href="/logout">Log out</a>
+  </div>
+</header>
+{% endif %}
+{% block page %}
+<main>
+  {% for kind, msg in flashes %}<div class="toast {{ kind }}" role="status">{{ msg }}</div>{% endfor %}
+  {% block body %}{% endblock %}
+</main>
+{% endblock %}
+</body>
+</html>

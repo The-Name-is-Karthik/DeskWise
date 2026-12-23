@@ -1,0 +1,61 @@
+{% extends 'base.html' %}
+{% block title %}Requests - Deskwise{% endblock %}
+{% block body %}
+<div class="head"><div><h1>Requests</h1><p class="sub">Everything your customers have asked, in one place.</p></div></div>
+{% if counts %}
+<div class="stats">
+  <div class="stat"><b>{{ counts.total }}</b><span>Total requests</span></div>
+  <div class="stat open"><b>{{ counts.open }}</b><span>Open</span></div>
+  <div class="stat"><b>{{ counts.resolved }}</b><span>Resolved</span></div>
+</div>
+{% endif %}
+<div class="card">
+  <form method="get" action="/queue" class="bar">
+    <div class="search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <label class="sr" for="q">Search</label>
+      <input id="q" name="q" value="{{ q }}" placeholder="Search customer or note"></div>
+    <input type="hidden" name="status" value="{{ status }}">
+    <button class="btn">Search</button>
+    {% if q %}<a class="btn ghost" href="/queue?status={{ status }}">Clear</a>{% endif %}
+    <nav class="tabs" aria-label="Status filter">
+      {% for v, l in [('', 'All'), ('open', 'Open'), ('resolved', 'Resolved')] %}
+      <a href="/queue?status={{ v }}&q={{ q|urlencode }}" class="{{ 'on' if v == status }}">{{ l }}</a>{% endfor %}
+    </nav>
+  </form>
+</div>
+<div class="card wrap" style="padding:8px 14px">
+  <table>
+    <thead><tr><th>ID</th><th>Customer</th><th>Note</th><th>Status</th><th>Private code</th>{% if session.role == 'owner' %}<th>Actions</th>{% endif %}</tr></thead>
+    <tbody>
+    {% for r in records %}
+    <tr data-href="/records/{{ r.id }}">
+      <td><a href="/records/{{ r.id }}"><b>{{ r.id }}</b></a></td>
+      <td><span class="cust"><span class="av">{{ r.initials }}</span>{{ r.customer }}</span></td>
+      <td>{{ r.note }}</td>
+      <td><span class="pill {{ r.status }}">{{ r.status|capitalize }}</span></td>
+      <td><code>{{ r.code }}</code></td>
+      {% if session.role == 'owner' %}
+      <td><div class="acts">
+        <form method="post" action="/records/{{ r.id }}/toggle"><input type="hidden" name="csrf" value="{{ csrf }}">
+          <button class="btn ghost sm">{{ 'Reopen' if r.status == 'resolved' else 'Resolve' }}</button></form>
+        <form method="post" action="/records/{{ r.id }}/delete" onsubmit="return confirm('Delete {{ r.id }}? This cannot be undone.')">
+          <input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn danger sm">Delete</button></form>
+      </div></td>{% endif %}
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% if not records %}<p class="empty">No matching requests. Try a different search.</p>{% endif %}
+</div>
+<div class="card">
+  <h2 style="font-size:1.1rem;margin-bottom:12px">Add a customer inquiry</h2>
+  <form method="post" action="/queue/add" class="add"><input type="hidden" name="csrf" value="{{ csrf }}">
+    <input name="customer" placeholder="Customer" required maxlength="80" aria-label="Customer">
+    <input name="note" placeholder="What did they ask?" required maxlength="300" aria-label="Inquiry note">
+    <button class="btn"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Add inquiry</button>
+  </form>
+</div>
+<script>
+document.querySelectorAll('tr[data-href]').forEach(tr=>tr.addEventListener('click',e=>{if(!e.target.closest('a,button,form'))location=tr.dataset.href}));
+</script>
+{% endblock %}
