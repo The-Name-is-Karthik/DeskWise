@@ -1,6 +1,22 @@
 # Deskwise
 
 A small multi-tenant front-desk portal. Two businesses (Maple Tutors and Northwind Cafe) each have an owner and a staff login, and each can only ever see its own customer requests. Built with FastAPI, Jinja templates and SQLite.
+## User Interface
+<div align="center">
+  <img src="screen_1.png" alt="Screen 1">
+</div>
+
+
+<div align="center">
+  <img src="screen_2.png" alt="Screen 2">
+</div>
+
+
+<div align="center">
+  <img src="screen_3.png" alt="Screen 3">
+</div>
+
+
 
 ## Run it
 ```bash
