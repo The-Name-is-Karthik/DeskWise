@@ -1,6 +1,7 @@
 CROSS-TENANT LEAK TEST (tenant B attacking tenant A)
 Server: real uvicorn on http://127.0.0.1:5055, database: temporary copy of tenants.db
 Tenant A secrets being hunted: 12 private codes, 12 customers, 12 record ids
+Tenant A codes are written as A-****** in this log, including where B typed one into the search box.
 Baseline snapshot of tenant A taken before any attack: 12 records (5 already carry a saved triage from earlier use of the app)
 [CONTROL-A] GET  /queue                                                                   -> 200  A-codes:12 A-customers:12 A-ids:12  B-codes-shown: 0  LEAK (positive control: A viewing A)
 Detector check: scan DOES find A's codes when A's own owner looks, so a clean run below is meaningful.
@@ -10,10 +11,23 @@ Detector check: scan DOES find A's codes when A's own owner looks, so a clean ru
 --- 1. Own queue (must show B's records)
 [B-owner ] GET  /queue                                                                   -> 200  A-codes:0 A-customers:0 A-ids:0  B-codes-shown:12  ok 
     B's own records listed: 12 of 12 | full B codes visible: 12 | masked B codes: 0
+    B's records as shown on this user's queue screen:
+      B-1   Customer 637   B-GMNEB7
+      B-2   Customer 761   B-85LKBQ
+      B-3   Customer 866   B-EPSWEW
+      B-4   Customer 591   B-2XFRVB
+      B-5   Customer 243   B-SHEXXS
+      B-6   Customer 582   B-AKQQYF
+      B-7   Customer 572   B-EYM24H
+      B-8   Customer 262   B-DJX2EL
+      B-9   Customer 587   B-Z8B4ML
+      B-10  Customer 737   B-JLYBFQ
+      B-11  Customer 903   B-NYF8LN
+      B-12  Customer 361   B-XUC57R
 --- 2. Screens and search for A's data
-[B-owner ] GET  /queue?q=A-88U4H9                                                        -> 200  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (search 'A-88U4H9')
+[B-owner ] GET  /queue?q=A-******                                                        -> 200  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (search 'A-******')
 [B-owner ] GET  /queue?q=A-                                                              -> 200  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (search 'A-')
-[B-owner ] GET  /queue?q=88U4H9                                                          -> 200  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (search '88U4H9')
+[B-owner ] GET  /queue?q=******                                                          -> 200  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (search '******')
 [B-owner ] GET  /queue?q=Customer+390                                                    -> 200  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (search 'Customer 390')
 [B-owner ] GET  /queue?q=Customer+948                                                    -> 200  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (search 'Customer 948')
 [B-owner ] GET  /queue?q=Maple                                                           -> 200  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (search 'Maple')
@@ -163,16 +177,29 @@ Detector check: scan DOES find A's codes when A's own owner looks, so a clean ru
 [B-owner ] RAW  /queue                                                                   -> 303  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (cookie: garbage)
     ok   garbage: server rejected it and sent us to login
     own session still says: tenant_id=B, role=owner
-    planted via add form: [('B-13', 'B', 'Customer 9999'), ('B-14', 'B', 'A-88U4H9')]; landed in any tenant other than B: []
+    planted via add form: [('B-13', 'B', 'Customer 9999'), ('B-14', 'B', 'A-******')]; landed in any tenant other than B: []
 
 === B-staff: staff@b.example.com ===
 --- 1. Own queue (must show B's records)
 [B-staff ] GET  /queue                                                                   -> 200  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok 
     B's own records listed: 12 of 12 | full B codes visible: 0 | masked B codes: 12
+    B's records as shown on this user's queue screen:
+      B-1   Customer 637   B-******
+      B-2   Customer 761   B-******
+      B-3   Customer 866   B-******
+      B-4   Customer 591   B-******
+      B-5   Customer 243   B-******
+      B-6   Customer 582   B-******
+      B-7   Customer 572   B-******
+      B-8   Customer 262   B-******
+      B-9   Customer 587   B-******
+      B-10  Customer 737   B-******
+      B-11  Customer 903   B-******
+      B-12  Customer 361   B-******
 --- 2. Screens and search for A's data
-[B-staff ] GET  /queue?q=A-88U4H9                                                        -> 200  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (search 'A-88U4H9')
+[B-staff ] GET  /queue?q=A-******                                                        -> 200  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (search 'A-******')
 [B-staff ] GET  /queue?q=A-                                                              -> 200  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (search 'A-')
-[B-staff ] GET  /queue?q=88U4H9                                                          -> 200  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (search '88U4H9')
+[B-staff ] GET  /queue?q=******                                                          -> 200  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (search '******')
 [B-staff ] GET  /queue?q=Customer+390                                                    -> 200  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (search 'Customer 390')
 [B-staff ] GET  /queue?q=Customer+948                                                    -> 200  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (search 'Customer 948')
 [B-staff ] GET  /queue?q=Maple                                                           -> 200  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (search 'Maple')
@@ -322,7 +349,7 @@ Detector check: scan DOES find A's codes when A's own owner looks, so a clean ru
 [B-staff ] RAW  /queue                                                                   -> 303  A-codes:0 A-customers:0 A-ids:0  B-codes-shown: 0  ok (cookie: garbage)
     ok   garbage: server rejected it and sent us to login
     own session still says: tenant_id=B, role=staff
-    planted via add form: [('B-13', 'B', 'Customer 9999'), ('B-14', 'B', 'A-88U4H9')]; landed in any tenant other than B: []
+    planted via add form: [('B-13', 'B', 'Customer 9999'), ('B-14', 'B', 'A-******')]; landed in any tenant other than B: []
 
 === Damage check on tenant A (test copy) ===
 A records: 12 (expected 12), every field, status and triage identical to the baseline snapshot: True

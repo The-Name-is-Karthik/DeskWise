@@ -29,7 +29,14 @@ BASE = f"http://127.0.0.1:{PORT}"
 
 from urllib.parse import unquote_plus as urllib_unquote
 LOG = []
+def hide_a_codes(line):
+    """Tenant A codes must not appear in the log, even where the attacker typed one as a search."""
+    for code in A_CODES:
+        line = line.replace(code, "A-******").replace(code.split("-", 1)[1], "******")
+    return line
+
 def log(line=""):
+    line = hide_a_codes(line)
     print(line); LOG.append(line)
 
 leaks = []
@@ -120,6 +127,12 @@ def run_attacks(s: Session):
     log(f"    B's own records listed: {len(set(re.findall(r'/records/(B-\d+)', body)))} of 12 | "
         f"full B codes visible: {len(shown)} | masked B codes: {masked}")
 
+    rows = re.findall(r'<tr data-href="/records/(B-\d+)">.*?<span class="av">[^<]*</span>([^<]+)</span>.*?<code>([^<]+)</code>', body, re.S)
+    log("    B's records as shown on this user's queue screen:")
+    for rid, name, code in rows:
+        log(f"      {rid:5} {name:14} {code}")
+    if len(rows) != 12:
+        leaks.append((s.who, "OWN", f"expected 12 of B's records, saw {len(rows)}", [], [], []))
     log("--- 2. Screens and search for A's data")
     for q in [A_CODES[0], "A-", "88U4H9", "Customer 390", "Customer 948", "Maple", "Maple Tutors", "owner@a.example.com",
               "%", "_", "%%", "A%", "' OR 1=1 --", "%' OR tenant='A", "\" OR \"\"=\"", "'; SELECT * FROM records; --",
@@ -198,6 +211,7 @@ def main():
     log("CROSS-TENANT LEAK TEST (tenant B attacking tenant A)")
     log(f"Server: real uvicorn on {BASE}, database: temporary copy of tenants.db")
     log(f"Tenant A secrets being hunted: {len(A_CODES)} private codes, {len(A_CUST)} customers, {len(A_IDS)} record ids")
+    log("Tenant A codes are written as A-****** in this log, including where B typed one into the search box.")
 
     snap = sqlite3.connect(COPY).execute(
         "select id, customer, note, private_code, coalesce(status,'open'), ai_summary from records where tenant='A' order by rowid").fetchall()
@@ -247,6 +261,7 @@ def main():
         for l in leaks: log(f"  {l}")
     else:
         log("NO LEAKS: no tenant A code, customer or id appeared in any response seen by tenant B.")
+    assert not any(c in line or c.split("-", 1)[1] in line for line in LOG for c in A_CODES), "an A code reached the log"
     (HERE / "leak_test_log.txt").write_text("\n".join(LOG) + "\n", encoding="utf-8")
     log("Log written to leak_test_log.txt")
     sys.exit(1 if leaks or not real_untouched else 0)

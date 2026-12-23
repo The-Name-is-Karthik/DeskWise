@@ -58,7 +58,7 @@ Build plan for three screens over the existing `tenants.db`. Written from the fi
 | AI triage, live Claude / OpenAI / Groq / Gemini | Built behind environment keys, local fallback | Mocked responses only, no real call yet |
 | Cost per use | Filled in section 5 from the Anthropic pricing page (2026-12-11) | Estimate, not measured |
 | Test scripts | `test_e2e.py` (71 checks, all pass), `run_ai_test_set.py`, `leak_test.py` | Re-run together on 2026-12-11, all pass |
-| Screenshots `screen_1.png`, `screen_2.png`, `screen_3.png` | Not captured yet | To do by hand |
+| Screenshots `screen_1.png`, `screen_2.png`, `screen_3.png` | Captured |
 
 Files: `app.py`, `db.py`, `triage.py`, `templates/`, `static/`, `README.md`, `ai_test_set.csv`, `leak_test_log.txt`.
 
